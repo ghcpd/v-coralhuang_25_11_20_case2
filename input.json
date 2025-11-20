@@ -1,0 +1,45 @@
+{
+  "id": "django_cache_nameerror",
+  "title": "Django Cache Decorator Causes Service Crash on Startup",
+  "category": "Crash/Exception",
+  "framework": "Django",
+  "severity": "high",
+  "description": "A new cache decorator was introduced in a Django project to cache model methods. After deployment, the Django service crashes with a 500 error at startup due to a NameError in the decorator.",
+  "symptom": {
+    "summary": "Service returns HTTP 500 on startup with NameError: name 'cache' is not defined.",
+    "details": [
+      "After deploying the new version, the Django service fails to start correctly.",
+      "The logs show a NameError coming from project/utils/model_cache.py.",
+      "Rolling back to the previous version (without this decorator) restores normal behavior."
+    ]
+  },
+  "log_snippet": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.10/site-packages/django/core/handlers/wsgi.py\", line 133, in __call__\n    response = self.get_response(request)\n  File \"/usr/local/lib/python3.10/site-packages/django/core/handlers/base.py\", line 130, in get_response\n    response = self._middleware_chain(request)\n  File \"/usr/local/lib/python3.10/site-packages/django/utils/deprecation.py\", line 128, in __call__\n    response = self.process_request(request)\n  File \"/app/project/myapp/views.py\", line 10, in <module>\n    from project.myapp.models import UserProfile\n  File \"/app/project/myapp/models.py\", line 5, in <module>\n    from project.utils.model_cache import my_model_cache\n  File \"/app/project/utils/model_cache.py\", line 24, in wrapper2\n    cache.set(real_key, dumps(data), timeout=timeout)\nNameError: name 'cache' is not defined",
+  "files": [
+    {
+      "path": "project/utils/model_cache.py",
+      "content": "from functools import wraps\nfrom json import dumps, loads\n\nfrom django.core.cache import caches\n\nMODEL_CACHE_KEY = \"my_model:%s\"\n\n\ndef my_model_cache(key, section=\"default\", timeout=None):\n    \"\"\"\n    Simple model-level cache decorator.\n\n    This implementation contains a bug on purpose: it uses `cache.set`\n    but never imports or defines `cache`, which will cause a NameError\n    at runtime when trying to write to the cache.\n    \"\"\"\n    def wrapper1(func):\n        @wraps(func)\n        def wrapper2(*args, **kwargs):\n            real_key = \"%s:%s\" % (MODEL_CACHE_KEY % key, \":\".join(map(str, args)))\n\n            # Read from the configured cache section\n            serialized_data = caches[section].get(real_key)\n            if serialized_data:\n                data = loads(serialized_data)\n            else:\n                # Cache miss: call the original function\n                data = func(*args, **kwargs)\n                # BUG: `cache` is not defined anywhere in this module\n                cache.set(real_key, dumps(data), timeout=timeout)\n\n            return data\n\n        return wrapper2\n\n    return wrapper1\n"
+    },
+    {
+      "path": "project/myapp/models.py",
+      "content": "from django.db import models\n\nfrom project.utils.model_cache import my_model_cache\n\n\nclass UserProfile(models.Model):\n    user_id = models.IntegerField(unique=True)\n    nickname = models.CharField(max_length=64)\n\n    @my_model_cache(\"user_profile\")\n    def get_profile_data(self):\n        \"\"\"\n        Simulate a relatively expensive operation that we want to cache.\n        \"\"\"\n        return {\n            \"user_id\": self.user_id,\n            \"nickname\": self.nickname,\n        }\n\n    def __str__(self) -> str:\n        return f\"UserProfile<{self.user_id}, {self.nickname}>\"\n"
+    }
+  ],
+  "reproduce_steps": [
+    "Install Django and project dependencies.",
+    "Apply migrations and create at least one UserProfile instance.",
+    "Start the Django development server (for example, `python manage.py runserver`).",
+    "Send a request to `/profile/<user_id>/` to trigger the decorated method.",
+    "Observe the NameError: name 'cache' is not defined in the logs."
+  ],
+  "task_for_model": {
+    "instructions": [
+      "Identify the root cause of the crash based on the logs and the provided code.",
+      "Explain why this error appears as a NameError and why it can break service startup.",
+      "Provide a corrected implementation of the decorator that preserves the intended caching behavior."
+    ],
+    "expected_fix_summary": [
+      "Use the correct Django cache API (for example, replace `cache.set(...)` with `caches[section].set(...)`), or import `cache` explicitly from `django.core.cache`.",
+      "Ensure that the decorator still supports different cache sections and timeout configuration."
+    ]
+  }
+}
