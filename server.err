@@ -1,0 +1,13 @@
+Watching for file changes with StatReloader
+System check identified some issues:
+
+WARNINGS:
+myapp.UserProfile: (models.W042) Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
+	HINT: Configure the DEFAULT_AUTO_FIELD setting or the AppConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.
+
+System check identified 1 issue (0 silenced).
+C:\Bug_Bash\25_11_20\v-coralhuang_25_11_20_case2\.venv\Lib\site-packages\django\core\cache\backends\base.py:117: CacheKeyWarning: Cache key contains characters that will cause errors if used with memcached: ':1:my_model:user_profile:UserProfile<1, testuser>'
+  warnings.warn(warning, CacheKeyWarning)
+[20/Nov/2025 14:34:45] "GET /profile/1/ HTTP/1.1" 200 38
+[20/Nov/2025 14:34:45,545] - Broken pipe from ('127.0.0.1', 54423)
+[20/Nov/2025 14:35:33] "GET /profile/1/ HTTP/1.1" 200 38
